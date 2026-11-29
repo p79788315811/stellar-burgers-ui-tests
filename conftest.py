@@ -31,6 +31,7 @@ def browser(request):
 def _create_driver(browser_name):
     if browser_name == 'firefox':
         options = FirefoxOptions()
+        options.binary_location = r'C:\Program Files\Mozilla Firefox\firefox.exe'
         options.add_argument('--width=1440')
         options.add_argument('--height=900')
         return webdriver.Firefox(options=options)
