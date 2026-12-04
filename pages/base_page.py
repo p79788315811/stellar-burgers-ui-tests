@@ -36,6 +36,22 @@ class BasePage:
         return self.find_element(locator).text
 
     def drag_and_drop(self, source, target):
-        from selenium.webdriver.common.action_chains import ActionChains
-
-        ActionChains(self.driver).drag_and_drop(source, target).perform()
+        self.driver.execute_script('arguments[0].scrollIntoView({block:"center"});', source)
+        script = (
+            "function fire(el, type, x, y, dt){"
+            "var evt=new DragEvent(type,{bubbles:true,cancelable:true,"
+            "clientX:x||0,clientY:y||0,dataTransfer:dt});el.dispatchEvent(evt);}"
+            "var src=arguments[0], dst=arguments[1];"
+            "var dt=new DataTransfer();dt.effectAllowed='copyMove';dt.setData('text/plain','drag');"
+            "var s=src.getBoundingClientRect(), t=dst.getBoundingClientRect();"
+            "var sx=isFinite(s.left)?s.left+s.width/2:innerWidth/2;"
+            "var sy=isFinite(s.top)?s.top+s.height/2:innerHeight/2;"
+            "var tx=isFinite(t.left)?t.left+t.width/2:innerWidth/2;"
+            "var ty=isFinite(t.top)?t.top+t.height/2:innerHeight/2;"
+            "fire(src,'dragstart',sx,sy,dt);"
+            "var at=document.elementFromPoint(tx,ty)||dst;"
+            "fire(at,'dragover',tx,ty,dt);"
+            "fire(at,'drop',tx,ty,dt);"
+            "fire(src,'dragend',sx,sy,dt);"
+        )
+        self.driver.execute_script(script, source, target)

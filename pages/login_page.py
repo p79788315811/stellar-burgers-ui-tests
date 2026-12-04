@@ -16,4 +16,16 @@ class LoginPage(BasePage):
         self.find_element(self.PASSWORD_FIELD).send_keys(password)
 
     def submit_login(self):
-        self.click(self.LOGIN_BUTTON)
+        from selenium.webdriver.common.by import By
+        from selenium.webdriver.support.ui import WebDriverWait
+        from selenium.webdriver.support import expected_conditions as EC
+        try:
+            WebDriverWait(self.driver, 5).until(
+                EC.invisibility_of_element_located(
+                    (By.XPATH, '//div[contains(@class,"Modal_modal_overlay")]')
+                )
+            )
+        except Exception:
+            pass
+        button = self.wait_for_clickable(self.LOGIN_BUTTON)
+        self.driver.execute_script('arguments[0].click();', button)

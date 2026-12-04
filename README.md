@@ -38,4 +38,4 @@ pytest tests/ --browser=firefox --alluredir=allure-results
 allure serve allure-results
 ```
 
-Приложение: `https://stellarburgers.nomoreparties.site`.
+Приложение: `https://stellarburgers.education-services.ru`.
