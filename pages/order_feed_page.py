@@ -1,35 +1,37 @@
+import allure
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
 
-from data.config import DEFAULT_TIMEOUT
 from pages.base_page import BasePage
 
 
 class OrderFeedPage(BasePage):
     ORDERS_FEED_TAB = (By.XPATH, '//p[text()="Лента Заказов"]')
-    ORDERS_ALL_TIME = (By.XPATH, '//p[text()="Выполнено за все время:"]/../following-sibling::*//*[contains(@class, "order")]')
     ORDER_FEED_COUNTER_TOTAL = (
         By.XPATH,
-        '//p[text()="Выполнено за все время:"]/following-sibling::*[contains(@class,"OrderFeed")]',
-    )
-    ORDER_IN_PROGRESS_LIST = (
-        By.XPATH,
-        '//p[text()="В работе:"]/following-sibling::ul',
+        '//p[contains(translate(text(),"ё","е"),"Выполнено за все время")]'
+        '/following-sibling::*[contains(@class,"OrderFeed_number")]',
     )
     ORDER_TODAY_COUNTER = (
         By.XPATH,
-        '//p[text()="Выполнено за сегодня:"]/following-sibling::*[contains(@class,"OrderFeed")]',
+        '//p[text()="Выполнено за сегодня:"]'
+        '/following-sibling::*[contains(@class,"OrderFeed_number")]',
     )
-    ALL_ORDERS_LIST = (By.XPATH, '//ul[contains(@class, "OrderFeed")]')
+    ORDER_IN_PROGRESS_ITEMS = (
+        By.XPATH,
+        '//p[text()="В работе:"]/following-sibling::ul//li',
+    )
 
-    def open_feed(self):
-        self.click(self.ORDERS_FEED_TAB)
-
+    @allure.step('Получить счётчик «Выполнено за всё время»')
     def get_all_time_counter(self):
         self.wait_for_visible(self.ORDER_FEED_COUNTER_TOTAL)
         return int(self.get_text(self.ORDER_FEED_COUNTER_TOTAL))
 
+    @allure.step('Получить значение счётчика {locator}')
+    def get_counter_value(self, locator):
+        self.wait_for_visible(locator)
+        return int(self.get_text(locator))
+
+    @allure.step('Дождаться увеличения счётчика {locator} выше {prev_value}')
     def wait_for_counter_greater_than(self, locator, prev_value, timeout=90):
         def _condition(_driver):
             try:
@@ -39,8 +41,8 @@ class OrderFeedPage(BasePage):
                 return int(elements[0].text) > prev_value
             except Exception:
                 return False
-        WebDriverWait(self.driver, timeout).until(_condition)
+        self.wait_until(_condition, timeout=timeout)
 
-    def get_counter_value(self, locator):
-        self.wait_for_visible(locator)
-        return int(self.get_text(locator))
+    @allure.step('Получить номера заказов в разделе «В работе»')
+    def get_in_progress_numbers(self):
+        return [int(item.text) for item in self.find_elements(self.ORDER_IN_PROGRESS_ITEMS)]

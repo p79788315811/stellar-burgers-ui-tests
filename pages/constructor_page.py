@@ -1,35 +1,15 @@
-import json
-import random
-import string
-import urllib.request
-
+import allure
 from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
 
-from data.config import BASE_URL
+from data.config import BASE_URL, DEFAULT_TIMEOUT
 from pages.base_page import BasePage
-from pages.login_page import LoginPage
-
-
-def _register_via_api():
-    email = f"ui_{''.join(random.choices(string.ascii_lowercase, k=8))}@yandex.ru"
-    password = ''.join(random.choices(string.ascii_lowercase + string.digits, k=10))
-    name = 'UI Test User'
-    body = json.dumps({'email': email, 'password': password, 'name': name}).encode()
-    req = urllib.request.Request(
-        f'{BASE_URL}/api/auth/register',
-        data=body,
-        headers={'Content-Type': 'application/json'},
-        method='POST',
-    )
-    urllib.request.urlopen(req)
-    return email, password
 
 
 class ConstructorPage(BasePage):
     CONSTRUCTOR_TAB = (By.XPATH, '//p[text()="Конструктор"]')
     ORDERS_FEED_TAB = (By.XPATH, '//p[text()="Лента Заказов"]')
     BURGER_INGREDIENT = (By.XPATH, '//a[contains(@class, "BurgerIngredient")]')
-    INGREDIENT_NAME = (By.XPATH, './/p[contains(@class, "BurgerIngredient_ingredient__text__")]')
     INGREDIENT_COUNTER = (
         By.XPATH,
         './/p[contains(@class, "counter_counter__num__")]',
@@ -47,96 +27,93 @@ class ConstructorPage(BasePage):
         By.XPATH,
         '//button[text()="Оформить заказ"]',
     )
+    ORDER_MODAL = (By.XPATH, '//div[contains(@class, "Modal_modal_overlay")]')
+    ACTIVE_TAB = (By.XPATH, '//p[text()="Конструктор"]/ancestor::a')
+    ORDER_NUMBER = (By.XPATH, '//h2[contains(@class, "Modal_modal__title")]')
 
+    def open_constructor(self):
+        self.open_url(BASE_URL)
+
+    @allure.step('Открыть раздел «Конструктор»')
     def click_constructor(self):
         link = self.wait_for_clickable(self.CONSTRUCTOR_TAB)
-        self.driver.execute_script('arguments[0].click();', link)
+        self.js_click_element(link)
 
+    @allure.step('Открыть раздел «Лента заказов»')
     def click_orders_feed(self):
         link = self.wait_for_clickable(self.ORDERS_FEED_TAB)
-        self.driver.execute_script('arguments[0].click();', link)
+        self.js_click_element(link)
+
+    @allure.step('Проверить, что вкладка «Конструктор» активна')
+    def constructor_tab_is_active(self):
+        active_tab = self.find_element(self.ACTIVE_TAB)
+        return '_link_active__' in active_tab.get_attribute('class')
+
+    @allure.step('Получить URL страницы')
+    def get_current_url(self):
+        return self.driver.current_url
 
     def get_ingredient_index(self, index=0):
         return self.find_elements(self.BURGER_INGREDIENT)[index]
 
+    @allure.step('Кликнуть по ингредиенту под номером {index}')
     def click_ingredient(self, index=0):
         self.wait_for_clickable(self.BURGER_INGREDIENT)
         ingredient = self.get_ingredient_index(index)
-        self.driver.execute_script('arguments[0].click();', ingredient)
+        self.js_click_element(ingredient)
 
+    @allure.step('Проверить, что открылось окно с деталями ингредиента')
     def ingredient_details_is_visible(self):
         return self.wait_for_visible(self.INGREDIENT_DETAILS_MODAL)
 
+    @allure.step('Закрыть модальное окно крестиком')
     def close_modal(self):
         self.click(self.MODAL_CLOSE_BUTTON)
 
-    def modal_is_not_visible(self):
-        return True
+    @allure.step('Проверить, что окно с деталями ингредиента закрыто')
+    def ingredient_details_is_not_visible(self):
+        return self.wait_for_invisible(self.INGREDIENT_DETAILS_MODAL)
 
+    @allure.step('Получить значение счётчика ингредиента {index}')
     def get_ingredient_counter_value(self, index=0):
         ingredient = self.get_ingredient_index(index)
         counter = ingredient.find_element(*self.INGREDIENT_COUNTER)
         return int(counter.text)
 
-    def add_ingredient_to_order(self, index=0):
-        ingredient = self.get_ingredient_index(index)
-        basket = self.wait_for_visible(self.ORDER_BASKET)
-        self.driver.execute_script(
-            'arguments[0].scrollIntoView(true);', ingredient
-        )
-        return ingredient
+    @allure.step('Дождаться увеличения счётчика ингредиента {index} выше {prev_value}')
+    def wait_for_counter_greater_than(self, prev_value, index=0, timeout=60):
+        def _condition(_driver):
+            try:
+                return self.get_ingredient_counter_value(index) > prev_value
+            except Exception:
+                return False
+        self.wait_until(_condition, timeout=timeout)
 
+    @allure.step('Добавить ингредиент {index} в заказ {quantity} раз')
     def add_ingredient_to_basket(self, index, quantity=1):
         ingredient = self.get_ingredient_index(index)
         basket = self.wait_for_visible(self.ORDER_BASKET)
         for _ in range(quantity):
             self.drag_and_drop(ingredient, basket)
 
-    def ensure_logged_in(self):
-        if 'login' in self.driver.current_url or '/login' in self.driver.current_url:
-            pass
-        token = _register_via_api()
-        email, password = token
-        self.driver.get(f"{BASE_URL}/login")
-        login = LoginPage(self.driver)
-        login.fill_email(email)
-        login.fill_password(password)
-        login.submit_login()
-        self.wait_for_clickable(self.CONSTRUCTOR_TAB)
-
+    @allure.step('Нажать кнопку «Оформить заказ»')
     def click_order_button(self):
-        from selenium.webdriver.support.ui import WebDriverWait as W
-        from selenium.webdriver.support import expected_conditions as EC
-        try:
-            W(self.driver, 5).until(
-                EC.invisibility_of_element_located(
-                    (By.XPATH, '//div[contains(@class,"Modal_modal_overlay")]')
-                )
-            )
-        except Exception:
-            pass
+        self.wait_for_invisible(self.ORDER_MODAL)
         btn = self.wait_for_clickable(self.CREATE_ORDER_BUTTON)
-        self.driver.execute_script('arguments[0].click();', btn)
+        self.js_click_element(btn)
 
+    @allure.step('Дождаться модального окна заказа и закрыть его')
     def close_order_modal(self):
-        from selenium.webdriver.support.ui import WebDriverWait
-        from selenium.webdriver.support import expected_conditions as EC
+        self.wait_for_visible(self.ORDER_MODAL)
+        for button in self.find_elements(self.MODAL_CLOSE_BUTTON):
+            if button.is_displayed():
+                self.js_click_element(button)
+                break
+        self.wait_for_invisible(self.ORDER_MODAL)
 
-        ORDER_MODAL = (By.XPATH, '//div[contains(@class, "Modal_modal_overlay")]')
-
-        for _ in range(3):
-            try:
-                WebDriverWait(self.driver, 15).until(
-                    EC.visibility_of_element_located(ORDER_MODAL)
-                )
-                for button in self.driver.find_elements(*self.MODAL_CLOSE_BUTTON):
-                    if button.is_displayed():
-                        self.driver.execute_script('arguments[0].click();', button)
-                        break
-                WebDriverWait(self.driver, 15).until(
-                    EC.invisibility_of_element_located(ORDER_MODAL)
-                )
-                return
-            except Exception:
-                time.sleep(1)
-                continue
+    @allure.step('Получить номер созданного заказа')
+    def get_order_number(self):
+        def _real_number(_driver):
+            text = self.get_text(self.ORDER_NUMBER)
+            return text if text and int(text) != 9999 else False
+        return WebDriverWait(self.driver, 30).until(_real_number)

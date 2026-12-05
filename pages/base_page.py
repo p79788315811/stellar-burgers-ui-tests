@@ -8,6 +8,9 @@ class BasePage:
     def __init__(self, driver):
         self.driver = driver
 
+    def open_url(self, url):
+        self.driver.get(url)
+
     def find_element(self, locator):
         return self.driver.find_element(*locator)
 
@@ -32,10 +35,30 @@ class BasePage:
     def click(self, locator):
         self.wait_for_clickable(locator).click()
 
+    def js_click(self, locator):
+        element = self.wait_for_clickable(locator)
+        self.driver.execute_script('arguments[0].click();', element)
+        return element
+
+    def js_click_element(self, element):
+        self.driver.execute_script('arguments[0].click();', element)
+
+    def wait_for_invisible(self, locator, timeout=DEFAULT_TIMEOUT):
+        return WebDriverWait(self.driver, timeout).until(
+            EC.invisibility_of_element_located(locator)
+        )
+
+    def wait_until(self, condition, timeout=DEFAULT_TIMEOUT):
+        return WebDriverWait(self.driver, timeout).until(condition)
+
     def get_text(self, locator):
         return self.find_element(locator).text
 
+    def refresh(self):
+        self.driver.refresh()
+
     def drag_and_drop(self, source, target):
+        self.driver.execute_script('arguments[0].scrollIntoView({block:"center"});', target)
         self.driver.execute_script('arguments[0].scrollIntoView({block:"center"});', source)
         script = (
             "function fire(el, type, x, y, dt){"
@@ -50,8 +73,12 @@ class BasePage:
             "var ty=isFinite(t.top)?t.top+t.height/2:innerHeight/2;"
             "fire(src,'dragstart',sx,sy,dt);"
             "var at=document.elementFromPoint(tx,ty)||dst;"
-            "fire(at,'dragover',tx,ty,dt);"
-            "fire(at,'drop',tx,ty,dt);"
+            "var dropEl=at;"
+            "while(dropEl && dropEl!==document.documentElement && !(dropEl.classList&&dropEl.classList.contains('BurgerConstructor'))){"
+            "dropEl=dropEl.parentElement;}"
+            "if(dropEl===document.documentElement||!dropEl){dropEl=dst;}"
+            "fire(dropEl,'dragover',tx,ty,dt);"
+            "fire(dropEl,'drop',tx,ty,dt);"
             "fire(src,'dragend',sx,sy,dt);"
         )
         self.driver.execute_script(script, source, target)

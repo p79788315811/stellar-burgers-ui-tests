@@ -1,11 +1,13 @@
+import os
+
 import pytest
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options as ChromeOptions
+from selenium.webdriver.chrome.service import Service as ChromeService
 from selenium.webdriver.firefox.options import Options as FirefoxOptions
 
 from pages.constructor_page import ConstructorPage
 from pages.login_page import LoginPage
-from pages.registration_page import RegistrationPage
 from pages.order_feed_page import OrderFeedPage
 from data.config import DEFAULT_TIMEOUT
 
@@ -38,6 +40,9 @@ def _create_driver(browser_name):
 
     options = ChromeOptions()
     options.add_argument('--window-size=1440,900')
+    driver_path = os.environ.get('CHROMEDRIVER_PATH')
+    if driver_path:
+        return webdriver.Chrome(options=options, service=ChromeService(executable_path=driver_path))
     return webdriver.Chrome(options=options)
 
 
@@ -49,11 +54,6 @@ def constructor_page(browser):
 @pytest.fixture
 def login_page(browser):
     return LoginPage(browser)
-
-
-@pytest.fixture
-def registration_page(browser):
-    return RegistrationPage(browser)
 
 
 @pytest.fixture
