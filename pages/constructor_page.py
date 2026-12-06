@@ -1,6 +1,5 @@
 import allure
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
 
 from data.config import BASE_URL, DEFAULT_TIMEOUT
 from pages.base_page import BasePage
@@ -31,6 +30,7 @@ class ConstructorPage(BasePage):
     ACTIVE_TAB = (By.XPATH, '//p[text()="Конструктор"]/ancestor::a')
     ORDER_NUMBER = (By.XPATH, '//h2[contains(@class, "Modal_modal__title")]')
 
+    @allure.step('Открыть конструктор')
     def open_constructor(self):
         self.open_url(BASE_URL)
 
@@ -49,10 +49,7 @@ class ConstructorPage(BasePage):
         active_tab = self.find_element(self.ACTIVE_TAB)
         return '_link_active__' in active_tab.get_attribute('class')
 
-    @allure.step('Получить URL страницы')
-    def get_current_url(self):
-        return self.driver.current_url
-
+    @allure.step('Получить ингредиент под номером {index}')
     def get_ingredient_index(self, index=0):
         return self.find_elements(self.BURGER_INGREDIENT)[index]
 
@@ -68,7 +65,8 @@ class ConstructorPage(BasePage):
 
     @allure.step('Закрыть модальное окно крестиком')
     def close_modal(self):
-        self.click(self.MODAL_CLOSE_BUTTON)
+        button = self.wait_for_clickable(self.MODAL_CLOSE_BUTTON)
+        self.js_click_element(button)
 
     @allure.step('Проверить, что окно с деталями ингредиента закрыто')
     def ingredient_details_is_not_visible(self):
@@ -113,7 +111,4 @@ class ConstructorPage(BasePage):
 
     @allure.step('Получить номер созданного заказа')
     def get_order_number(self):
-        def _real_number(_driver):
-            text = self.get_text(self.ORDER_NUMBER)
-            return text if text and int(text) != 9999 else False
-        return WebDriverWait(self.driver, 30).until(_real_number)
+        return self.await_number(self.ORDER_NUMBER)

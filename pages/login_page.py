@@ -12,6 +12,7 @@ class LoginPage(BasePage):
     REGISTER_LINK = (By.XPATH, '//a[text()="Зарегистрироваться"]')
     ORDER_MODAL = (By.XPATH, '//div[contains(@class, "Modal_modal_overlay")]')
 
+    @allure.step('Открыть страницу входа')
     def open_login(self):
         self.open_url(f'{BASE_URL}/login')
 

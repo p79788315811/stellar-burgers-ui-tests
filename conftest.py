@@ -16,15 +16,23 @@ def pytest_addoption(parser):
     parser.addoption(
         '--browser',
         action='store',
-        default='chrome',
-        help='Browser to run tests: chrome or firefox',
+        default='both',
+        help='Browser to run tests: chrome, firefox or both (default)',
     )
 
 
-@pytest.fixture
+def _requested_browsers(request):
+    value = request.config.getoption('--browser').lower()
+    if value == 'both':
+        return ['chrome', 'firefox']
+    return [value]
+
+
+@pytest.fixture(params=['chrome', 'firefox'])
 def browser(request):
-    browser_name = request.config.getoption('--browser').lower()
-    driver = _create_driver(browser_name)
+    if request.param not in _requested_browsers(request):
+        pytest.skip(f'Browser {request.param} not requested')
+    driver = _create_driver(request.param)
     driver.implicitly_wait(5)
     yield driver
     driver.quit()

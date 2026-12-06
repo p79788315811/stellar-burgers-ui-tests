@@ -26,10 +26,18 @@ class OrderFeedPage(BasePage):
         self.wait_for_visible(self.ORDER_FEED_COUNTER_TOTAL)
         return int(self.get_text(self.ORDER_FEED_COUNTER_TOTAL))
 
-    @allure.step('Получить значение счётчика {locator}')
-    def get_counter_value(self, locator):
-        self.wait_for_visible(locator)
-        return int(self.get_text(locator))
+    @allure.step('Получить счётчик «Выполнено за сегодня»')
+    def get_today_counter(self):
+        self.wait_for_visible(self.ORDER_TODAY_COUNTER)
+        return int(self.get_text(self.ORDER_TODAY_COUNTER))
+
+    @allure.step('Дождаться увеличения счётчика «Выполнено за всё время» выше {prev_value}')
+    def wait_for_all_time_counter_greater_than(self, prev_value, timeout=90):
+        self.wait_for_counter_greater_than(self.ORDER_FEED_COUNTER_TOTAL, prev_value, timeout=timeout)
+
+    @allure.step('Дождаться увеличения счётчика «Выполнено за сегодня» выше {prev_value}')
+    def wait_for_today_counter_greater_than(self, prev_value, timeout=90):
+        self.wait_for_counter_greater_than(self.ORDER_TODAY_COUNTER, prev_value, timeout=timeout)
 
     @allure.step('Дождаться увеличения счётчика {locator} выше {prev_value}')
     def wait_for_counter_greater_than(self, locator, prev_value, timeout=90):
